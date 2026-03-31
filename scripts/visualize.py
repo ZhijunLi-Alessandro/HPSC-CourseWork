@@ -12,7 +12,7 @@ for N in N_list:
     blas_time, naive_time = run_program_and_extract_times_m(N)
     blas_times.append(blas_time)
     naive_times.append(naive_time)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 4))
 
 ax1.loglog(N_list, blas_times, marker='o', label='BLAS')
 ax1.loglog(N_list, naive_times, marker='o', label='Naive')
@@ -40,7 +40,7 @@ for N in N_list:
     qr_time, dc_time = run_program_and_extract_times_r(N)
     qr_times_r.append(qr_time)
     dc_times_r.append(dc_time)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 4))
 
 ax1.loglog(N_list, qr_times_r, marker='o', label='QR Algorithm')
 ax1.loglog(N_list, dc_times_r, marker='o', label='Divide & Conquer')
@@ -68,7 +68,7 @@ for N in N_list:
     qr_time, dc_time = run_program_and_extract_times_c(N)
     qr_times_c.append(qr_time)
     dc_times_c.append(dc_time)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 4))
 
 ax1.loglog(N_list, qr_times_c, marker='o', label='QR Algorithm')
 ax1.loglog(N_list, dc_times_c, marker='o', label='Divide & Conquer')
@@ -100,7 +100,7 @@ for i in range(4, 17):
     fft_times_1.append(run_program_and_extract_times_f(N))
     N_list2.append(N-1)
     fft_times_2.append(run_program_and_extract_times_f(N-1))
-plt.figure(figsize=(10, 6))
+plt.figure(figsize=(8, 4))
 plt.loglog(N_list1, fft_times_1, marker='o', label='FFT-based Gaussian Elimination (N=2^i)')
 plt.loglog(N_list2, fft_times_2, marker='o', label='FFT-based Gaussian Elimination (N=2^i-1)')
 plt.xlabel('Matrix Size (N)')
@@ -126,7 +126,7 @@ with open('../data/fft_result.csv', 'r') as file:
         k_values.append(float(row[2]))
         magnitude_values.append(float(row[3]))
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 4))
 
 # Time domain: x vs amplitude
 ax1.plot(x_values, amplitude_values, marker='o', markersize=2, linestyle='-')
