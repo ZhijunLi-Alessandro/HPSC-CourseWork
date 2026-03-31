@@ -1,0 +1,10 @@
+bin
+bin/
+build
+build/
+data
+data/
+plot
+plot/
+__pycache__
+__pycache__/
