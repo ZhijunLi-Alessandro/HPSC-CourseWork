@@ -1,0 +1,2 @@
+OMP_NUM_THREADS=8 mpirun -np 1 --bind-to none bin/laplace_solver 1024 2048 --save data/solution_SOR.dat
+OMP_NUM_THREADS=8 mpirun -np 1 --bind-to none bin/laplace_solver 2048 1024 --cg --save data/solution_CG.dat

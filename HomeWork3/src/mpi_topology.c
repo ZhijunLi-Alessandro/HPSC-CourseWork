@@ -110,6 +110,50 @@ void halo_exchange(Grid2D *grid, double *u) {
     MPI_Waitall(n, reqs, MPI_STATUSES_IGNORE);
 }
 
+int halo_start(Grid2D *grid, double *u, MPI_Request *reqs) {
+    int lda = grid->alloc_ny;
+    int n = 0;
+
+    if (grid->nbr_top != MPI_PROC_NULL) {
+        MPI_Irecv(&u[(grid->local_nx + 1) * lda + 1], grid->local_ny, MPI_DOUBLE,
+                  grid->nbr_top, 0, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_bottom != MPI_PROC_NULL) {
+        MPI_Irecv(&u[0 * lda + 1], grid->local_ny, MPI_DOUBLE,
+                  grid->nbr_bottom, 1, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_right != MPI_PROC_NULL) {
+        MPI_Irecv(&u[1 * lda + (grid->local_ny + 1)], 1, grid->column_type,
+                  grid->nbr_right, 2, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_left != MPI_PROC_NULL) {
+        MPI_Irecv(&u[1 * lda + 0], 1, grid->column_type,
+                  grid->nbr_left, 3, grid->cart_comm, &reqs[n++]);
+    }
+
+    if (grid->nbr_top != MPI_PROC_NULL) {
+        MPI_Isend(&u[grid->local_nx * lda + 1], grid->local_ny, MPI_DOUBLE,
+                  grid->nbr_top, 1, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_bottom != MPI_PROC_NULL) {
+        MPI_Isend(&u[1 * lda + 1], grid->local_ny, MPI_DOUBLE,
+                  grid->nbr_bottom, 0, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_right != MPI_PROC_NULL) {
+        MPI_Isend(&u[1 * lda + grid->local_ny], 1, grid->column_type,
+                  grid->nbr_right, 3, grid->cart_comm, &reqs[n++]);
+    }
+    if (grid->nbr_left != MPI_PROC_NULL) {
+        MPI_Isend(&u[1 * lda + 1], 1, grid->column_type,
+                  grid->nbr_left, 2, grid->cart_comm, &reqs[n++]);
+    }
+    return n;
+}
+
+void halo_wait(int n, MPI_Request *reqs) {
+    MPI_Waitall(n, reqs, MPI_STATUSES_IGNORE);
+}
+
 void free_mpi_topology(Grid2D *grid) {
     MPI_Type_free(&grid->column_type);
     if (grid->cart_comm != MPI_COMM_NULL)

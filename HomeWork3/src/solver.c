@@ -4,15 +4,20 @@
 #include <stdio.h>
 #include <math.h>
 
-static double update_red_black_sor(Grid2D *grid, double *u, double omega, int color) {
+static double update_inner(Grid2D *grid, double *u, double omega, int color) {
     int lda = grid->alloc_ny;
     double local_diff = 0.0;
     int start_i = grid->start_i;
     int start_j = grid->start_j;
 
+    int i_start = (grid->local_nx > 2) ? 2 : 1;
+    int i_end   = (grid->local_nx > 2) ? grid->local_nx - 1 : grid->local_nx;
+    int j_start = (grid->local_ny > 2) ? 2 : 1;
+    int j_end   = (grid->local_ny > 2) ? grid->local_ny - 1 : grid->local_ny;
+
     #pragma omp parallel for reduction(+:local_diff) collapse(2)
-    for (int i = 1; i <= grid->local_nx; i++) {
-        for (int j = 1; j <= grid->local_ny; j++) {
+    for (int i = i_start; i <= i_end; i++) {
+        for (int j = j_start; j <= j_end; j++) {
             int gi = start_i + i - 1;
             int gj = start_j + j - 1;
             if ((gi + gj) % 2 != color) continue;
@@ -29,16 +34,66 @@ static double update_red_black_sor(Grid2D *grid, double *u, double omega, int co
     return local_diff;
 }
 
+static double update_boundary(Grid2D *grid, double *u, double omega, int color) {
+    int lda = grid->alloc_ny;
+    double local_diff = 0.0;
+    int start_i = grid->start_i;
+    int start_j = grid->start_j;
+    int nx = grid->local_nx;
+    int ny = grid->local_ny;
+
+    #define UPDATE_POINT(i, j) do { \
+        int gi = start_i + (i) - 1; \
+        int gj = start_j + (j) - 1; \
+        if ((gi + gj) % 2 == color) { \
+            int idx = (i) * lda + (j); \
+            double u_old = u[idx]; \
+            double u_new = 0.25 * (u[idx - lda] + u[idx + lda] + \
+                                   u[idx - 1]   + u[idx + 1]); \
+            u[idx] = (1.0 - omega) * u_old + omega * u_new; \
+            double diff = u[idx] - u_old; \
+            local_diff += diff * diff; \
+        } \
+    } while(0)
+
+    #pragma omp parallel for reduction(+:local_diff)
+    for (int j = 1; j <= ny; j++) {
+        UPDATE_POINT(nx, j);
+    }
+    #pragma omp parallel for reduction(+:local_diff)
+    for (int j = 1; j <= ny; j++) {
+        UPDATE_POINT(1, j);
+    }
+    #pragma omp parallel for reduction(+:local_diff)
+    for (int i = 2; i < nx; i++) {
+        UPDATE_POINT(i, 1);
+    }
+    #pragma omp parallel for reduction(+:local_diff)
+    for (int i = 2; i < nx; i++) {
+        UPDATE_POINT(i, ny);
+    }
+    #undef UPDATE_POINT
+    
+    return local_diff;
+}
+
 int SOR_solver(Grid2D *grid, double *u, double omega, int max_iter, double tol) {
     int iter;
+    MPI_Request reqs[8];
+    int nreqs;
+
     for (iter = 0; iter < max_iter; iter++) {
         double local_diff = 0.0;
 
-        halo_exchange(grid, u);
-        local_diff += update_red_black_sor(grid, u, omega, 0);
+        nreqs = halo_start(grid, u, reqs);
+        local_diff += update_inner(grid, u, omega, 0);
+        halo_wait(nreqs, reqs);
+        local_diff += update_boundary(grid, u, omega, 0);
 
-        halo_exchange(grid, u);
-        local_diff += update_red_black_sor(grid, u, omega, 1);
+        nreqs = halo_start(grid, u, reqs);
+        local_diff += update_inner(grid, u, omega, 1);
+        halo_wait(nreqs, reqs);
+        local_diff += update_boundary(grid, u, omega, 1);
 
         if (iter % 10 == 0) {
             double global_diff;
